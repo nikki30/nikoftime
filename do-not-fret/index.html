@@ -1082,20 +1082,27 @@ function keyOfDay(d, date = new Date()) {
   const minor = spellScale(major, "major")[5].name;
   return { major, minor };
 }
-function spiderSeq(lastPos = 9, back = false, fingers = [1, 2, 3, 4]) {
+const STRING_NAME = { 1: "high e", 2: "B", 3: "G", 4: "D", 5: "A", 6: "low E" };
+function spiderSeq(lastPos = 9, back = false, fingers = [1, 2, 3, 4], strokes = null) {
   const out = [];
   // Up: positions 1..lastPos. Back (optional): one fret lower each time, starting from the string you ended on.
   const order = [...Array(lastPos)].map((_, i) => i + 1);
   if (back) for (let p = lastPos - 1; p >= 1; p--) order.push(p);
   order.forEach((p, n) => {
-    const strings = n % 2 ? [1, 2, 3, 4, 5, 6] : [6, 5, 4, 3, 2, 1];
+    const toHigh = n % 2 === 0, strings = toHigh ? [6, 5, 4, 3, 2, 1] : [1, 2, 3, 4, 5, 6];
     // low E → high e: frets low → high (index to pinky); high e → low E: frets high → low (pinky to index)
-    strings.forEach((s) => { const fr = fingers.map((fg) => p + fg - 1); (n % 2 ? fr.reverse() : fr).forEach((f) => out.push({ s, f })); });
+    strings.forEach((s) => { const fr = fingers.map((fg) => p + fg - 1); (toHigh ? fr : fr.reverse()).forEach((f, k) => {
+      const o = { s, f };
+      // "flip": every string starts with a downstroke on the way to the high e, and with an upstroke on the way back
+      if (strokes === "flip") { const down = (k % 2 === 0) === toHigh; o.label = `${down ? "↓ DOWN" : "↑ UP"} · ${STRING_NAME[s]} string, fret ${f} · ${toHigh ? "going up to the high e (each string starts ↓)" : "coming back to the low E (each string starts ↑)"}`; }
+      out.push(o);
+    }); });
   });
   return out;
 }
 // Chord shapes to learn, and the bar-by-bar form, for chord-progression drills.
 function barsTable(ex) {
+  if (!ex.chords?.length && !ex.bars?.length) return ex.after ? `<p class="small">${esc(ex.after)}</p>` : "";
   return `<div class="rounds"><table><thead><tr><th>Chord</th><th>Frets (low E → high e)</th><th>Fingers</th></tr></thead><tbody>
     ${ex.chords.map((c) => `<tr><td><b>${esc(c.name)}</b></td><td class="mono">${esc(c.frets)}</td><td class="small">${esc(c.fingers)}${c.tip ? `<br><span class="soft">${esc(c.tip)}</span>` : ""}</td></tr>`).join("")}</tbody></table>
     <p class="small"><b>The 12 bars:</b> ${ex.bars.map((b, i) => `<span class="mono">${i + 1}</span> ${esc(b.chord)}${b.how ? ` <span class="soft">(${esc(b.how)})</span>` : ""}`).join(" · ")}</p>
@@ -1114,7 +1121,7 @@ function roundsTable(ex) {
 function rootFret6(note) { const pc = parseNote(note).pc; return (pc - 4 + 12) % 12; }
 function drillEx(d) {
   const ex = d.ex; if (!ex) return null;
-  if (ex.type === "spider") return { title: (ex.muted ? "Muted spider crawl" : ex.legato ? "Hammer-on & pull-off spider crawl" : "Spider crawl") + (ex.fingers ? ` ${ex.fingers.join("-")}` : "") + `, frets 1–${(ex.last || 9) + 3}${ex.back ? " and back" : ""}`, root: "C", scale: "chromatic", seq: spiderSeq(ex.last || 9, !!ex.back, ex.fingers || [1, 2, 3, 4]) };
+  if (ex.type === "spider") return { title: (ex.muted ? "Muted spider crawl" : ex.legato ? "Hammer-on & pull-off spider crawl" : "Spider crawl") + (ex.fingers ? ` ${ex.fingers.join("-")}` : "") + `, frets 1–${(ex.last || 9) + 3}${ex.back ? " and back" : ""}`, root: "C", scale: "chromatic", seq: spiderSeq(ex.last || 9, !!ex.back, ex.fingers || [1, 2, 3, 4], ex.strokes) };
   if (ex.type === "bars") {
     const seq = [];
     ex.bars.forEach((b, bi) => b.hits.forEach((d, j) => seq.push({ shape: ex.shapes[b.chord], dur: d, label: `Bar ${bi + 1} of ${ex.bars.length} · ${b.chord}${b.how ? ` (${b.how})` : ""}` })));
