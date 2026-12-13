@@ -769,6 +769,7 @@ const S = {
 };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const pad = (n) => String(n).padStart(2, "0");
+const linkify = (s) => esc(s).replace(/https?:\/\/[^\s<]+/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const fromKey = (k) => { const [y, m, d] = String(k).split("-").map(Number); return new Date(y, (m || 1) - 1, d || 1); };
 const fmtLearned = (k) => !k ? "" : String(k).length === 4 ? String(k) : fmtDate(fromKey(k), { month: "short", year: "numeric" });
@@ -1047,11 +1048,12 @@ function viewToday() {
       const done = log.items?.[d.id], pts = series(d.id), last = pts.at(-1), best = pts.length ? Math.max(...pts.map((p) => p.bpm)) : null;
       const open = S.open[d.id], runs = S.runs[d.id] || 0, start = last ? last.bpm : d.startBpm || 60;
       const link = d.linkType && d.linkId ? `<button class="link" data-go="${d.linkType}" data-id="${esc(d.linkId)}">Open the ${d.linkType === "theory" ? "lesson" : d.linkType} →</button>` : "";
-      return `<div class="item"><button class="item-head" data-toggle="${esc(d.id)}" aria-expanded="${!!open}">
+      const jump = d.goOnClick && d.linkType && d.linkId;
+      return `<div class="item"><button class="item-head" ${jump ? `data-go="${esc(d.linkType)}" data-id="${esc(d.linkId)}"` : `data-toggle="${esc(d.id)}" aria-expanded="${!!open}"`}>
         <span class="check ${done ? (done.noClean ? "part" : "on") : ""}" aria-label="${done ? "Logged today" : "Not logged yet"}">✓</span>
         <span class="t">${esc(drillName(d))}<br><span class="meta">${done?.noClean ? `Practised today, no clean run${done.note ? ` · “${esc(done.note)}”` : ""}` : done ? `Clean at ♩=${done.bpm} today` : last ? `Last clean ♩=${last.bpm}${best > last.bpm ? ` · best ${best}` : ""}` : `Start around ♩=${d.startBpm || 60}`}</span></span>
-        <span class="pill cat-${esc(d.category || "scale")}">${d.minutes || 0} min</span></button>
-        ${open ? `<div class="item-body">${lastCleanHTML(d.id)}${d.how ? `<p class="howto">${esc(d.how)}</p>` : ""}${d.ex?.type === "rounds" ? roundsTable(d.ex) : ""}${d.ex?.type === "bars" || d.ex?.type === "timedseq" ? barsTable(d.ex) : ""}
+        <span class="pill cat-${esc(d.category || "scale")}">${d.minutes || 0} min${jump ? " →" : ""}</span></button>
+        ${open ? `<div class="item-body">${lastCleanHTML(d.id)}${d.how ? `<p class="howto">${linkify(d.how)}</p>` : ""}${d.ex?.type === "rounds" ? roundsTable(d.ex) : ""}${d.ex?.type === "bars" || d.ex?.type === "timedseq" ? barsTable(d.ex) : ""}
           ${(() => { const ex = drillEx(d); return ex ? exerciseBlock("drill-" + d.id, ex, `data-playdrill="${esc(d.id)}"`) : ""; })()}
           <div class="btns"><button class="btn" data-settempo="${esc(d.id)}" data-bpm="${start}">Metronome to ♩=${start}</button></div>
           <div class="btns"><button class="btn primary" data-logbpm="${esc(d.id)}">Got a clean run: save ♩=<span data-live-bpm>${M.bpm}</span></button>
