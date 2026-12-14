@@ -1053,7 +1053,7 @@ function viewToday() {
         <span class="check ${done ? (done.noClean ? "part" : "on") : ""}" aria-label="${done ? "Logged today" : "Not logged yet"}">✓</span>
         <span class="t">${esc(drillName(d))}<br><span class="meta">${done?.noClean ? `Practised today, no clean run${done.note ? ` · “${esc(done.note)}”` : ""}` : done ? `Clean at ♩=${done.bpm} today` : last ? `Last clean ♩=${last.bpm}${best > last.bpm ? ` · best ${best}` : ""}` : `Start around ♩=${d.startBpm || 60}`}</span></span>
         <span class="pill cat-${esc(d.category || "scale")}">${d.minutes || 0} min${jump ? " →" : ""}</span></button>
-        ${open ? `<div class="item-body">${lastCleanHTML(d.id)}${d.how ? `<p class="howto">${linkify(d.how)}</p>` : ""}${d.ex?.type === "rounds" ? roundsTable(d.ex) : ""}${d.ex?.type === "bars" || d.ex?.type === "timedseq" ? barsTable(d.ex) : ""}
+        ${open ? `<div class="item-body">${lastCleanHTML(d.id)}${d.how ? `<p class="howto">${linkify(d.how)}</p>` : ""}${chordBoxes(d)}${d.ex?.type === "rounds" ? roundsTable(d.ex) : ""}${d.ex?.type === "bars" || d.ex?.type === "timedseq" ? barsTable(d.ex) : ""}
           ${(() => { const ex = drillEx(d); return ex ? exerciseBlock("drill-" + d.id, ex, `data-playdrill="${esc(d.id)}"`) : ""; })()}
           <div class="btns"><button class="btn" data-settempo="${esc(d.id)}" data-bpm="${start}">Metronome to ♩=${start}</button></div>
           <div class="btns"><button class="btn primary" data-logbpm="${esc(d.id)}">Got a clean run: save ♩=<span data-live-bpm>${M.bpm}</span></button>
@@ -1120,6 +1120,23 @@ function roundsTable(ex) {
     <p class="small"><b>Rhythm:</b> the first 6 notes are eighths (two per click), the 7th is a quarter note on beat 1; then the chord: short (beat 2), held (beats 3–4), short (next beat 1).</p>
     <p class="small mono">${Object.entries(ex.shapes).map(([c, sh]) => { const fr = { 6: "x", 5: "x", 4: "x", 3: "x", 2: "x", 1: "x" }; sh.forEach(([s, f]) => (fr[s] = f)); return `${esc(c)} = ${[6, 5, 4, 3, 2, 1].map((s) => fr[s]).join(" ")}`; }).join(" · ")}</p></div>`;
 }
+// A small chord box: frets "x 7 6 7 5 x" (low E → high e), fingers "x 3 2 4 1 x".
+function chordBox(c) {
+  const fr = String(c.frets).trim().split(/\s+/), fg = String(c.fingers || "").trim().split(/\s+/);
+  const nums = fr.filter((v) => /^\d+$/.test(v) && +v > 0).map(Number), lo = nums.length ? Math.min(...nums) : 1, base = Math.max(...nums, 0) <= 4 ? 1 : lo;
+  const W = 112, sx = 22, gap = 14, top = 30, fh = 18, rows = 4;
+  let s = `<svg viewBox="0 0 ${W} ${top + fh * rows + 12}" width="${W}" role="img" aria-label="${esc(c.name)} chord: ${esc(c.frets)}">`;
+  s += `<text x="${W / 2}" y="12" text-anchor="middle" font-size="11" font-weight="600" fill="var(--ink)">${esc(c.name)}</text>`;
+  for (let i = 0; i <= rows; i++) s += `<line x1="${sx}" x2="${sx + gap * 5}" y1="${top + i * fh}" y2="${top + i * fh}" stroke="var(--ink-soft)" stroke-width="${i === 0 && base === 1 ? 3 : 1}"/>`;
+  for (let k = 0; k < 6; k++) s += `<line x1="${sx + k * gap}" x2="${sx + k * gap}" y1="${top}" y2="${top + fh * rows}" stroke="var(--ink-soft)"/>`;
+  if (base > 1) s += `<text x="${sx - 5}" y="${top + fh / 2 + 4}" text-anchor="end" font-size="9" fill="var(--ink-soft)">${base}fr</text>`;
+  fr.forEach((v, k) => { const x = sx + k * gap;
+    if (v === "x") s += `<text x="${x}" y="${top - 5}" text-anchor="middle" font-size="10" fill="var(--ink-soft)">×</text>`;
+    else if (v === "0") s += `<circle cx="${x}" cy="${top - 8}" r="3.5" fill="none" stroke="var(--ink-soft)"/>`;
+    else { const y = top + (+v - base + 0.5) * fh; s += `<circle cx="${x}" cy="${y}" r="6.5" fill="var(--rose)"/>${/^\d$/.test(fg[k] || "") ? `<text x="${x}" y="${y + 3.5}" text-anchor="middle" font-size="9" font-weight="600" fill="var(--paper)">${fg[k]}</text>` : ""}`; } });
+  return s + `</svg>`;
+}
+const chordBoxes = (d) => d.diagrams?.length ? `<div style="display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start">${d.diagrams.map((c) => `<figure style="margin:0;display:grid;gap:2px;justify-items:center">${chordBox(c)}${c.note ? `<figcaption class="small soft" style="max-width:160px;text-align:center">${esc(c.note)}</figcaption>` : ""}</figure>`).join("")}</div>` : "";
 function rootFret6(note) { const pc = parseNote(note).pc; return (pc - 4 + 12) % 12; }
 function drillEx(d) {
   const ex = d.ex; if (!ex) return null;
