@@ -1142,7 +1142,7 @@ function chapterList(d) {
   const cs = d.chapters || []; if (!cs.length) return "";
   const done = cs.filter((c) => c.done), next = cs.find((c) => !c.done), lastDone = done.map((c) => c.done).sort().at(-1);
   const showNext = next && (!lastDone || lastDone < dayKey());
-  const row = (c, i) => `<label style="display:flex;gap:10px;align-items:center;cursor:${c.done ? "default" : "pointer"}"><input type="checkbox" ${c.done ? "checked disabled" : ""} data-chapdone="${esc(d.id)}" data-ci="${i}" style="width:18px;height:18px;accent-color:var(--good)"><span${c.done ? ' class="soft"' : ""}>${esc(c.name)}${c.done ? ` <span class="small">· ${fmtDate(fromKey(c.done), { day: "numeric", month: "short" })}</span>` : ""}</span></label>`;
+  const row = (c, i) => `<div style="display:flex;gap:10px;align-items:center">${c.done ? `<span class="check on" aria-label="Done">✓</span>` : `<button class="check" style="cursor:pointer;background:none;padding:0" data-chapdone="${esc(d.id)}" data-ci="${i}" aria-label="Mark “${esc(c.name)}” done">✓</button>`}<span>${esc(c.name)}${c.done ? ` <span class="small soft">· ${fmtDate(fromKey(c.done), { day: "numeric", month: "short" })}</span>` : ""}</span></div>`;
   return `<div style="display:grid;gap:6px">${cs.map((c, i) => (c.done || (showNext && c === next) ? row(c, i) : "")).join("")}</div>`;
 }
 function rootFret6(note) { const pc = parseNote(note).pc; return (pc - 4 + 12) % 12; }
@@ -1590,6 +1590,8 @@ document.addEventListener("click", (e) => {
   if (ds.tab) { if (ds.tab === "songs") S.song = null; return go(ds.tab); }
   if (t.classList.contains("note")) return pluck(+t.dataset.midi);
   if (t.classList.contains("col") && ds.sec) { const idx = +ds.i; const sec = colSection(ds.sec); if (sec) { const items = sectionItems(sec.sec, ds.sec); const k = items.findIndex((x) => x.idx === idx); if (k >= 0) { startPlay("tab", ds.sec, items.slice(k), { label: sec.label, loop: false, countIn: M.beats }); } } return; }
+  if (ds.chapdone) { const d = S.drills.find((x) => x.id === ds.chapdone), cs = structuredClone(d.chapters || []); cs[+ds.ci].done = dayKey(); d.chapters = cs;
+    save("drills/" + d.id, (r) => r.update({ chapters: cs })); toast(`Nice: “${cs[+ds.ci].name}” done.`); return render(); }
   if (ds.toggle) { S.open[ds.toggle] = !S.open[ds.toggle]; return render(); }
   if (ds.lesson) { S.lesson = S.lesson === ds.lesson ? null : ds.lesson; stopPlay(); return render(); }
   if (ds.song) { S.song = ds.song; stopPlay(); window.scrollTo(0, 0); return render(); }
@@ -1668,8 +1670,6 @@ document.addEventListener("change", (e) => {
   if (t.id === "sb-scale") { S.sb.scale = t.value; render(); }
   if (t.id === "ex-sound") { S.exSound = t.checked; try { localStorage.setItem("dnf-exsound", t.checked ? "1" : "0"); } catch {} }
   if (t.id === "pl-loop") { S.loopSec = t.checked; P.loop = t.checked; }
-  if (t.dataset.chapdone && t.checked) { const ds = t.dataset, d = S.drills.find((x) => x.id === ds.chapdone), cs = structuredClone(d.chapters || []); cs[+ds.ci].done = dayKey(); d.chapters = cs;
-    save("drills/" + d.id, (r) => r.update({ chapters: cs })); toast(`Nice: “${cs[+ds.ci].name}” done.`); return render(); }
   if (t.dataset.hw) { const c = S.classes.find((x) => x.id === t.dataset.hw); if (!c) return;
     const hw = c.homework.map((x, i) => (i === +t.dataset.i ? { ...x, done: t.checked } : { ...x })); save("classes/" + c.id, (r) => r.update({ homework: hw })); }
 });
