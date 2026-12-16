@@ -655,7 +655,7 @@ const chordBoxes = (d) => d.diagrams?.length ? `<div style="display:flex;flex-wr
 function chapterList(d) {
   const cs = d.chapters || []; if (!cs.length) return "";
   const done = cs.filter((c) => c.done), next = cs.find((c) => !c.done), lastDone = done.map((c) => c.done).sort().at(-1);
-  const showNext = next && (!lastDone || lastDone < dayKey());
+  const showNext = next && (!lastDone || lastDone < dayKey() || cs.indexOf(next) < (d.reveal || 0));
   const row = (c, i) => `<div style="display:flex;gap:10px;align-items:center">${c.done ? `<span class="check on" aria-label="Done">✓</span>` : `<button class="check" style="cursor:pointer;background:none;padding:0" data-chapdone="${esc(d.id)}" data-ci="${i}" aria-label="Mark “${esc(c.name)}” done">✓</button>`}<span>${esc(c.name)}${c.done ? ` <span class="small soft">· ${fmtDate(fromKey(c.done), { day: "numeric", month: "short" })}</span>` : ""}</span></div>`;
   return `<div style="display:grid;gap:6px">${cs.map((c, i) => (c.done || (showNext && c === next) ? row(c, i) : "")).join("")}</div>`;
 }
