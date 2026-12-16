@@ -1005,7 +1005,7 @@ function viewClasses() {
   const st = settings(), nc = nextClass(), days = nc ? Math.ceil((new Date(nc).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5) : 0;
   let h = `<section class="hero"><div class="eyebrow">Classes</div><h1>${nc ? `${DAYS[+st.classDay]}s, ${fmtTime(st.classTime)}` : "Your lessons"}</h1>${nc ? "" : `<p class="soft">Taking guitar lessons? Add your schedule to get a countdown, a class log and homework on your Today page.</p>`}</section>`;
   h += classSettingsForm(st, !nc);
-  if (nc) h += `<div class="sheet next-class" style="margin-top:18px"><div><div class="eyebrow">Next class</div><p>${fmtDate(nc, { weekday: "long", day: "numeric", month: "long" })} · ${fmtTime(st.classTime)}</p><p class="small soft">${S.local ? "After class, add what you covered and your homework below." : "After class, jot what you covered below or tell Claude. Theory, gaps and practice get added."}</p></div><b>${days === 0 ? "Today" : days === 1 ? "1 day" : days + " days"}</b></div>`;
+  if (nc) h += `<div class="sheet next-class" style="margin-top:18px"><div><div class="eyebrow">Next class</div><p>${fmtDate(nc, { weekday: "long", day: "numeric", month: "long" })} · ${fmtTime(st.classTime)}</p><p class="small soft">${S.local ? "After class, add what you covered and your homework below." : "After class, jot what you covered below or tell Claude. Theory, gaps and practice get added."}</p>${(st.questions || []).length ? `<div style="margin-top:10px"><div class="eyebrow">Questions to ask</div><div class="hw">${st.questions.map((q, i) => `<label><input type="checkbox" data-askq="${i}" ${q.done ? "checked" : ""}><span class="${q.done ? "done" : ""}">${esc(q.text)}</span></label>`).join("")}</div></div>` : ""}</div><b>${days === 0 ? "Today" : days === 1 ? "1 day" : days + " days"}</b></div>`;
   if (!S.local) { h += staff("Notebook pages", `${S.pages.length} uploaded`);
   const upTo = S.pagesMeta?.readUpTo || "";
   const fresh = S.pages.filter((p) => p.status !== "read" && !(upTo && (p.uploadedAt || "") <= upTo)).length;
@@ -1189,6 +1189,7 @@ document.addEventListener("change", (e) => {
   if (t.id === "sb-scale") { S.sb.scale = t.value; render(); }
   if (t.id === "ex-sound") { S.exSound = t.checked; try { localStorage.setItem("dnf-exsound", t.checked ? "1" : "0"); } catch {} }
   if (t.id === "pl-loop") { S.loopSec = t.checked; P.loop = t.checked; }
+  if (t.dataset.askq != null) { const qs = (S.settings.questions || []).map((q, i) => (i === +t.dataset.askq ? { ...q, done: t.checked } : q)); S.settings = { ...S.settings, questions: qs }; save("meta/settings", (r) => r.update({ questions: qs })); return render(); }
   if (t.dataset.hw) { const c = S.classes.find((x) => x.id === t.dataset.hw); if (!c) return;
     const hw = c.homework.map((x, i) => (i === +t.dataset.i ? { ...x, done: t.checked } : { ...x })); save("classes/" + c.id, (r) => r.update({ homework: hw })); }
 });
