@@ -366,6 +366,20 @@ const loading = (c) => S.dbState === "on" && !S.loaded.has(c);
 const todayLog = () => S.logs[dayKey()] || { date: dayKey(), items: {}, note: "" };
 const series = (id) => Object.keys(S.logs).sort().map((k) => ({ k, bpm: S.logs[k].items?.[id]?.bpm })).filter((p) => p.bpm);
 // The most recent clean run of a drill, and its best ever.
+// Speed-based drills (play along with a recording at 0.5×–1×): last and best clean speed.
+const speedPts = (id) => Object.keys(S.logs).sort().map((k) => ({ k, speed: S.logs[k].items?.[id]?.speed })).filter((p) => p.speed);
+const curSpeed = (d) => (S.speed || {})[d.id] ?? speedPts(d.id).at(-1)?.speed ?? d.speeds[0];
+function lastSpeedHTML(d) {
+  const pts = speedPts(d.id), last = pts.at(-1); if (!last) return `<p class="lastclean none">No clean run saved yet</p>`;
+  const best = Math.max(...pts.map((p) => p.speed)), when = last.k === dayKey() ? "today" : fmtDate(fromKey(last.k), { weekday: "short", day: "numeric", month: "short" });
+  return `<p class="lastclean">Last clean run: <b>${last.speed}×</b> <span class="soft">${when}</span>${best > last.speed ? ` · best <b>${best}×</b>` : ""}</p>`;
+}
+function speedBlock(d) {
+  const cur = curSpeed(d);
+  return `<div class="btns" role="group" aria-label="Speed"><span class="small soft">Speed</span>${d.speeds.map((v) => `<button class="fchip" data-speed="${esc(d.id)}" data-v="${v}" aria-pressed="${v === cur}">${v}×</button>`).join("")}</div>
+    <div class="btns"><button class="btn primary" data-logspeed="${esc(d.id)}">Got a clean run at ${cur}×</button><button class="btn" data-noclean="${esc(d.id)}">No clean run today</button>
+    <span class="small soft">Play along with the recording at this speed (on YouTube: ⚙ → Playback speed). Move up a step after a clean run.</span></div>`;
+}
 function lastCleanHTML(id) {
   const pts = series(id), last = pts.at(-1); if (!last) return `<p class="lastclean none">No clean run saved yet</p>`;
   const best = Math.max(...pts.map((p) => p.bpm)), when = last.k === dayKey() ? "today" : fmtDate(fromKey(last.k), { weekday: "short", day: "numeric", month: "short" });
@@ -426,7 +440,7 @@ function fretboard(root, scaleKey, labels = "notes", opts = {}) {
 }
 /* BPM over time for one drill: every logged day is a point; "no clean run" days (and no data yet) sit at 0. */
 const BPM_CHARTS = [["chromatic", "Spider crawl"], ["c-major-pent", "C major pentatonic"], ["a-minor-pent", "A minor pentatonic"]];
-const seriesWithZero = (id) => Object.keys(S.logs).sort().filter((k) => S.logs[k].items?.[id]).map((k) => { const it = S.logs[k].items[id]; return { k, bpm: it.bpm || 0, noClean: !it.bpm, tried: it.tried }; });
+const seriesWithZero = (id) => Object.keys(S.logs).sort().filter((k) => S.logs[k].items?.[id] && !S.logs[k].items[id].speed).map((k) => { const it = S.logs[k].items[id]; return { k, bpm: it.bpm || 0, noClean: !it.bpm, tried: it.tried }; });
 function bpmChart(id, name) {
   let pts = seriesWithZero(id);
   const empty = !pts.length;
@@ -551,14 +565,14 @@ function viewToday() {
       const jump = d.goOnClick && d.linkType && d.linkId;
       return `<div class="item"><button class="item-head" ${jump ? `data-go="${esc(d.linkType)}" data-id="${esc(d.linkId)}"` : `data-toggle="${esc(d.id)}" aria-expanded="${!!open}"`}>
         <span class="check ${done ? (done.noClean ? "part" : "on") : ""}" aria-label="${done ? "Logged today" : "Not logged yet"}">✓</span>
-        <span class="t">${esc(drillName(d))}<br><span class="meta">${done?.noClean ? `Practised today, no clean run${done.note ? ` · “${esc(done.note)}”` : ""}` : done ? `Clean at ♩=${done.bpm} today` : last ? `Last clean ♩=${last.bpm}${best > last.bpm ? ` · best ${best}` : ""}` : `Start around ♩=${d.startBpm || 60}`}</span></span>
+        <span class="t">${esc(drillName(d))}<br><span class="meta">${done?.noClean ? `Practised today, no clean run${done.note ? ` · “${esc(done.note)}”` : ""}` : done ? (done.speed ? `Clean at ${done.speed}× today` : `Clean at ♩=${done.bpm} today`) : d.speeds ? (speedPts(d.id).length ? `Last clean at ${speedPts(d.id).at(-1).speed}×` : "Pick a speed to start") : last ? `Last clean ♩=${last.bpm}${best > last.bpm ? ` · best ${best}` : ""}` : `Start around ♩=${d.startBpm || 60}`}</span></span>
         <span class="pill cat-${esc(d.category || "scale")}">${d.minutes || 0} min${jump ? " →" : ""}</span></button>
-        ${open ? `<div class="item-body">${lastCleanHTML(d.id)}${d.how ? `<p class="howto">${linkify(d.how)}</p>` : ""}${chordBoxes(d)}${chapterList(d)}${d.ex?.type === "rounds" ? roundsTable(d.ex) : ""}${d.ex?.type === "bars" || d.ex?.type === "timedseq" ? barsTable(d.ex) : ""}
+        ${open ? `<div class="item-body">${d.speeds ? lastSpeedHTML(d) : lastCleanHTML(d.id)}${d.how ? `<p class="howto">${linkify(d.how)}</p>` : ""}${chordBoxes(d)}${chapterList(d)}${d.ex?.type === "rounds" ? roundsTable(d.ex) : ""}${d.ex?.type === "bars" || d.ex?.type === "timedseq" ? barsTable(d.ex) : ""}
           ${(() => { const ex = drillEx(d); return ex ? exerciseBlock("drill-" + d.id, ex, `data-playdrill="${esc(d.id)}"`) : ""; })()}
-          <div class="btns"><button class="btn" data-settempo="${esc(d.id)}" data-bpm="${start}">Metronome to ♩=${start}</button></div>
+          ${d.speeds ? speedBlock(d) : `<div class="btns"><button class="btn" data-settempo="${esc(d.id)}" data-bpm="${start}">Metronome to ♩=${start}</button></div>
           <div class="btns"><button class="btn primary" data-logbpm="${esc(d.id)}">Got a clean run: save ♩=<span data-live-bpm>${M.bpm}</span></button>
             <button class="btn" data-noclean="${esc(d.id)}">No clean run today</button>
-          <span class="small soft">Save only after a run with ${d.ex?.legato ? "one pick per string, every hammer-on and pull-off ringing clearly," : "alternate picking"} and no mistakes. It saves the metronome's current tempo.</span></div>${link}</div>` : ""}</div>`;
+          <span class="small soft">Save only after a run with ${d.ex?.legato ? "one pick per string, every hammer-on and pull-off ringing clearly," : "alternate picking"} and no mistakes. It saves the metronome's current tempo.</span></div>`}${link}</div>` : ""}</div>`;
     }).join("")}</div>`;
   }
   h += staff("How did it go?", "Practice note");
@@ -1092,6 +1106,11 @@ document.addEventListener("click", (e) => {
   if (t.classList.contains("col") && ds.sec) { const idx = +ds.i; const sec = colSection(ds.sec); if (sec) { const items = sectionItems(sec.sec, ds.sec); const k = items.findIndex((x) => x.idx === idx); if (k >= 0) { startPlay("tab", ds.sec, items.slice(k), { label: sec.label, loop: false, countIn: M.beats }); } } return; }
   if (ds.chapdone) { const d = S.drills.find((x) => x.id === ds.chapdone), cs = structuredClone(d.chapters || []); cs[+ds.ci].done = dayKey(); d.chapters = cs;
     save("drills/" + d.id, (r) => r.update({ chapters: cs })); toast(`Nice: “${cs[+ds.ci].name}” done.`); return render(); }
+  if (ds.speed) { (S.speed ||= {})[ds.speed] = +ds.v; return render(); }
+  if (ds.logspeed) { const d = S.drills.find((x) => x.id === ds.logspeed), sp = curSpeed(d), k = dayKey(), cur = structuredClone(todayLog());
+    cur.date = k; cur.items = cur.items || {}; cur.items[d.id] = { speed: sp, runs: 1, at: new Date().toISOString(), label: drillName(d) };
+    S.logs[k] = cur; S.open[d.id] = false; save("logs/" + k, (r) => r.set(cur)); const nx = d.speeds.find((v) => v > sp);
+    toast(`Saved ${sp}× for ${drillName(d)}.${nx ? ` Next time try ${nx}×.` : " Full speed!"}`); return render(); }
   if (ds.toggle) { S.open[ds.toggle] = !S.open[ds.toggle]; return render(); }
   if (ds.lesson) { S.lesson = S.lesson === ds.lesson ? null : ds.lesson; stopPlay(); return render(); }
   if (ds.song) { S.song = ds.song; stopPlay(); window.scrollTo(0, 0); return render(); }
